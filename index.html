@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>外发库存管理</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: #f4f6f8; color: #1f2d3d;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  .box { width: 100%; max-width: 380px; padding: 28px 24px; background: #fff; border-radius: 14px;
+         box-shadow: 0 10px 30px rgba(31, 45, 61, .08); text-align: center; margin: 20px; }
+  .logo { width: 52px; height: 52px; margin: 0 auto 14px; border-radius: 12px; background: #2f7cff;
+          color: #fff; line-height: 52px; font-size: 24px; font-weight: 700; }
+  h1 { font-size: 18px; margin: 0 0 8px; font-weight: 600; }
+  p  { font-size: 14px; line-height: 1.8; color: #6b7c93; margin: 0 0 16px; }
+  .tip { font-size: 13px; color: #909aa8; margin-top: 14px; }
+  .spin { width: 22px; height: 22px; margin: 0 auto 12px; border: 2px solid #d8e2f0; border-top-color: #2f7cff;
+          border-radius: 50%; animation: r .8s linear infinite; }
+  @keyframes r { to { transform: rotate(360deg); } }
+  .err { color: #e04b4b; }
+  button { margin-top: 8px; padding: 10px 22px; font-size: 15px; color: #fff; background: #2f7cff;
+           border: 0; border-radius: 8px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="logo">外</div>
+  <h1>外发库存管理</h1>
+  <div id="spin" class="spin"></div>
+  <p id="msg">正在进入，请稍候…</p>
+  <p class="tip">请不要关闭本页，通常 2 秒内会自动跳转。</p>
+  <button id="retry" style="display:none" onclick="location.reload()">重新加载</button>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // 数据源顺序：同源文件 → GitHub raw → jsdelivr → Gitee（哪个先拿到用哪个）
+  var OWNER_REPO = "john080918/test001";    // 形如 owner/repo，部署前替换
+  var JSON_PATH = "entry.json";
+
+  function sources() {
+    var list = ["./" + JSON_PATH + "?t=" + Date.now()];
+    if (OWNER_REPO && OWNER_REPO.indexOf("/") > 0) {
+      list.push("https://raw.githubusercontent.com/" + OWNER_REPO + "/main/" + JSON_PATH + "?t=" + Date.now());
+      list.push("https://cdn.jsdelivr.net/gh/" + OWNER_REPO + "@main/" + JSON_PATH);
+      list.push("https://gitee.com/" + OWNER_REPO + "/raw/master/" + JSON_PATH + "?t=" + Date.now());
+    }
+    return list;
+  }
+
+  function fetchJson(url, ms) {
+    return new Promise(function (resolve) {
+      var timer = setTimeout(function () { resolve(null); }, ms || 5000);
+      fetch(url, { cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) { clearTimeout(timer); resolve(j); })
+        .catch(function () { clearTimeout(timer); resolve(null); });
+    });
+  }
+
+  // 只认远端 JSON 里的 login，不硬编码任何入口名。
+  // 这样以后入口再改名，只需重推 entry.json，本页永远不用改。
+  function target(json) {
+    if (!json) return "";
+    var login = String(json.login || "").trim();
+    return /^https?:\/\//i.test(login) ? login : "";
+  }
+
+  function fail(text) {
+    document.getElementById("spin").style.display = "none";
+    var msg = document.getElementById("msg");
+    msg.className = "err";
+    msg.textContent = text;
+    document.getElementById("retry").style.display = "inline-block";
+  }
+
+  (async function () {
+    var urls = sources();
+    for (var i = 0; i < urls.length; i++) {
+      var json = await fetchJson(urls[i], 5000);
+      var t = target(json);
+      if (t) {
+        var msg = document.getElementById("msg");
+        msg.textContent = "已获取地址，正在跳转…";
+        location.replace(t);
+        return;
+      }
+    }
+    fail("暂时取不到系统地址。请稍后重试，或联系业务对接人。");
+  })();
+})();
+</script>
+</body>
+</html>
